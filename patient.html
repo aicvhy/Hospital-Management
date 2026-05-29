@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Secure patient registration form. Enter your details, choose your category, and pick a doctor to register.">
+    <title>Patient Registration - Healthcare Portal</title>
+    <link rel="stylesheet" href="universal_styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        .page-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .header-nav {
+            width: 100%;
+            max-width: 580px;
+            display: flex;
+            justify-content: flex-start;
+            margin-bottom: 20px;
+        }
+
+        .form-card {
+            width: 100%;
+            max-width: 580px;
+            padding: 40px 30px;
+            text-align: left;
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Step Indicators */
+        .step-indicator {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            margin-bottom: 35px;
+            padding: 0 20px;
+        }
+
+        .step-indicator::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 20px;
+            right: 20px;
+            height: 4px;
+            background: #e0e0e0;
+            z-index: 1;
+            transform: translateY(-50%);
+        }
+
+        .step-line-active {
+            position: absolute;
+            top: 50%;
+            left: 20px;
+            height: 4px;
+            background: #3498db;
+            z-index: 2;
+            transform: translateY(-50%);
+            width: 0%;
+            transition: var(--transition);
+        }
+
+        .step-node {
+            position: relative;
+            z-index: 3;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-family: var(--font-display);
+            color: #666;
+            transition: var(--transition);
+        }
+
+        .step-node.active {
+            background: #27ae60;
+            color: white;
+        }
+
+        .step-node.completed {
+            background: #3498db;
+            color: white;
+        }
+
+        /* Steps Layout */
+        .form-step {
+            display: none;
+        }
+
+        .form-step.active {
+            display: block;
+            animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .step-title {
+            font-size: 20px;
+            margin-bottom: 8px;
+            color: #27ae60;
+            text-align: center;
+            font-weight: 700;
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .step-subtitle {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 25px;
+            text-align: center;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 480px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+                gap: 0;
+            }
+            .form-card {
+                padding: 30px 20px;
+            }
+        }
+
+        /* Category Card Grid */
+        .problem-categories {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .category-card {
+            background: #ffffff;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            padding: 20px 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .category-card:hover {
+            border-color: #27ae60;
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .category-card.selected {
+            border-color: #27ae60;
+            background: #e8f5e9;
+            transform: scale(1.03);
+        }
+
+        .category-icon {
+            font-size: 40px;
+            margin-bottom: 10px;
+        }
+
+        .category-name {
+            font-weight: 700;
+            font-size: 14px;
+            color: #333;
+            font-family: var(--font-display);
+        }
+
+        /* Doctor List */
+        .doctor-list {
+            max-height: 350px;
+            overflow-y: auto;
+            margin-bottom: 25px;
+            padding-right: 5px;
+        }
+
+        .doctor-card {
+            background: #ffffff;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            padding: 18px;
+            margin-bottom: 15px;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .doctor-card:hover {
+            border-color: #3498db;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .doctor-card.selected {
+            border-color: #3498db;
+            background: #e3f2fd;
+        }
+
+        .doctor-avatar {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: white;
+            flex-shrink: 0;
+        }
+
+        .doctor-info {
+            flex: 1;
+        }
+
+        .doctor-name {
+            font-weight: 700;
+            font-family: var(--font-display);
+            font-size: 16px;
+            color: #2c3e50;
+            margin-bottom: 3px;
+        }
+
+        .doctor-details {
+            font-size: 13px;
+            color: #666;
+        }
+
+        .doctor-rating {
+            color: #fbbf24;
+            font-weight: 600;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 3px;
+        }
+
+        .selection-banner {
+            background: #e8f5e9;
+            border: 2px solid rgba(39, 174, 96, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            color: #333;
+        }
+
+        .selection-banner strong {
+            color: #27ae60;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .btn-group button {
+            flex: 1;
+        }
+
+        /* Custom Premium SweetAlert Styling */
+        .premium-swal-popup {
+            border-radius: 24px !important;
+            padding: 35px 30px !important;
+            border: 1px solid rgba(0, 0, 0, 0.05) !important;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12) !important;
+            background: #ffffff !important;
+        }
+
+        .premium-swal-title {
+            font-family: 'Plus Jakarta Sans', sans-serif !important;
+            font-weight: 700 !important;
+            color: #2c3e50 !important;
+            font-size: 24px !important;
+            margin-top: 15px !important;
+        }
+
+        .premium-swal-html {
+            font-family: 'Inter', sans-serif !important;
+            color: #555555 !important;
+            font-size: 15px !important;
+            line-height: 1.6 !important;
+        }
+
+        .premium-swal-confirm-btn {
+            background-color: var(--primary) !important;
+            color: #ffffff !important;
+            font-weight: 700 !important;
+            font-family: 'Plus Jakarta Sans', sans-serif !important;
+            border-radius: 12px !important;
+            padding: 14px 28px !important;
+            border: none !important;
+            box-shadow: 0 4px 15px rgba(39, 174, 96, 0.2) !important;
+            cursor: pointer !important;
+            font-size: 15px !important;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        }
+
+        .premium-swal-confirm-btn:hover {
+            background-color: var(--primary-hover) !important;
+            transform: translateY(-2px) !important;
+            box-shadow: 0 6px 20px rgba(39, 174, 96, 0.35) !important;
+        }
+
+        .premium-swal-cancel-btn {
+            background-color: var(--secondary) !important;
+            color: #ffffff !important;
+            font-weight: 700 !important;
+            font-family: 'Plus Jakarta Sans', sans-serif !important;
+            border-radius: 12px !important;
+            padding: 14px 28px !important;
+            border: none !important;
+            cursor: pointer !important;
+            font-size: 15px !important;
+            margin-left: 10px !important;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        }
+        
+        .premium-swal-cancel-btn:hover {
+            background-color: var(--secondary-hover) !important;
+            transform: translateY(-2px) !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="page-wrapper">
+        <div class="header-nav animate-fade-in">
+            <button class="btn btn-secondary" onclick="location.href='main.html'">
+                <!-- SVG Back Arrow -->
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                Back to Portal
+            </button>
+        </div>
+
+        <main class="glass-card form-card animate-fade-in" id="wizardCard">
+            <!-- Step Indicators -->
+            <div class="step-indicator">
+                <div class="step-line-active" id="activeIndicatorLine"></div>
+                <div class="step-node active" id="node1">1</div>
+                <div class="step-node" id="node2">2</div>
+                <div class="step-node" id="node3">3</div>
+                <div class="step-node" id="node4">4</div>
+            </div>
+
+            <form id="regForm">
+                <!-- STEP 1: Basic Information -->
+                <div class="form-step active" id="step1">
+                    <h3 class="step-title">📋 Basic Information</h3>
+                    <p class="step-subtitle">Enter your personal details to begin registration</p>
+
+                    <div class="form-group">
+                        <label class="form-label" for="patName">Full Name</label>
+                        <input type="text" id="patName" class="form-input" placeholder="Enter Full Name" required>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label" for="patMobile">Mobile Number</label>
+                            <input type="tel" id="patMobile" class="form-input" placeholder="Enter Mobile Number" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="patAge">Age</label>
+                            <input type="number" id="patAge" class="form-input" min="0" max="150" placeholder="Age" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="patBlood">Blood Type</label>
+                        <select id="patBlood" class="form-input" required>
+                            <option value="">Select Blood Type</option>
+                            <option value="A+">A+</option>
+                            <option value="A-">A-</option>
+                            <option value="B+">B+</option>
+                            <option value="B-">B-</option>
+                            <option value="O+">O+</option>
+                            <option value="O-">O-</option>
+                            <option value="AB+">AB+</option>
+                            <option value="AB-">AB-</option>
+                        </select>
+                    </div>
+ 
+                    <div class="form-group">
+                        <label class="form-label" for="patAddress">Home Address</label>
+                        <textarea id="patAddress" class="form-input" rows="3" placeholder="Enter full postal address" required></textarea>
+                    </div>
+ 
+                    <button type="button" class="btn btn-primary" onclick="goToStep2()" style="width: 100%; margin-top: 10px; padding: 14px;">
+                        Next: Choose Doctor →
+                    </button>
+                </div>
+
+                <!-- STEP 2: Choose Doctor -->
+                <div class="form-step" id="step2">
+                    <h3 class="step-title">👨‍⚕️ Choose Your Specialist</h3>
+                    <p class="step-subtitle">Select one of our 4 premium doctors to consult with</p>
+
+                    <div class="doctor-list" id="doctorSelectionList">
+                        <!-- Dynamic Doctor Cards -->
+                    </div>
+
+                    <div class="selection-banner" id="doctorSelBanner" style="display: none; background: #e3f2fd; border-color: #3498db; margin-bottom: 20px;">
+                        Selected Practitioner: <strong id="doctorSelText" style="color: #2980b9;">None</strong>
+                    </div>
+
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-secondary" onclick="goToStep1()">← Back</button>
+                        <button type="button" class="btn btn-primary" id="btnNextToSickness" onclick="goToStep3()" disabled>
+                            Next: Possible Sicknesses →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- STEP 3: Possible Sicknesses -->
+                <div class="form-step" id="step3">
+                    <h3 class="step-title">🩺 Possible Sickness Identification</h3>
+                    <p class="step-subtitle">Select the specific sickness or symptoms you are experiencing</p>
+
+                    <div class="selection-banner" style="background: rgba(39, 174, 96, 0.08); border-color: rgba(39, 174, 96, 0.2); margin-bottom: 20px;">
+                        Specialist Domain: <strong id="sicknessSpecText" style="color: #27ae60;">None</strong>
+                    </div>
+
+                    <div class="problem-categories" id="sicknessSelectionList" style="grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 25px;">
+                        <!-- Dynamic Sickness Cards based on specialty -->
+                    </div>
+
+                    <div class="selection-banner" id="sicknessBanner" style="display: none; background: #e8f5e9; border-color: #27ae60; margin-bottom: 20px;">
+                        Identified Sickness: <strong id="sicknessBannerText" style="color: #219150;">None</strong>
+                    </div>
+
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-secondary" onclick="goToStep2()">← Back</button>
+                        <button type="button" class="btn btn-primary" id="btnNextToReview" onclick="goToStep4()" disabled>
+                            Next: Review Booking →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- STEP 4: Review & Submit -->
+                <div class="form-step" id="step4">
+                    <h3 class="step-title">📋 Review Your Appointment</h3>
+                    <p class="step-subtitle">Please confirm your registration parameters before booking</p>
+
+                    <div style="background: #f8fafc; border: 2px solid #e2e8f0; border-radius: var(--radius-md); padding: 25px; margin-bottom: 25px; display: flex; flex-direction: column; gap: 15px;">
+                        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+                            <span style="font-weight: 600; color: #64748b; font-size: 14px;">Patient Name:</span>
+                            <span id="reviewName" style="font-weight: 700; color: #2c3e50;">-</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+                            <span style="font-weight: 600; color: #64748b; font-size: 14px;">Mobile / Age:</span>
+                            <span id="reviewMobileAge" style="font-weight: 700; color: #2c3e50;">-</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+                            <span style="font-weight: 600; color: #64748b; font-size: 14px;">Blood Type:</span>
+                            <span id="reviewBlood" style="font-weight: 700; color: #ef4444; background: #fee2e2; padding: 2px 8px; border-radius: 12px; font-size: 13px;">-</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+                            <span style="font-weight: 600; color: #64748b; font-size: 14px;">Assigned Specialist:</span>
+                            <span id="reviewDoctor" style="font-weight: 700; color: #3498db;">-</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+                            <span style="font-weight: 600; color: #64748b; font-size: 14px;">Identified Sickness:</span>
+                            <span id="reviewSickness" style="font-weight: 700; color: #27ae60;">-</span>
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 4px;">
+                            <span style="font-weight: 600; color: #64748b; font-size: 14px;">Residential Address:</span>
+                            <span id="reviewAddress" style="color: #555; font-size: 13px; line-height: 1.4; margin-top: 4px;">-</span>
+                        </div>
+                    </div>
+
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-secondary" onclick="goToStep3()">← Back</button>
+                        <button type="submit" class="btn btn-primary" id="submitBtn" style="flex: 1.5;">
+                            Complete Registration ✓
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </main>
+    </div>
+
+    <script>
+        // Initialize Supabase with the newly created "Hospital Management" project credentials
+        const supabaseUrl = 'https://tbzyxltjsrlyhqpgiucb.supabase.co';
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRienl4bHRqc3JseWhxcGdpdWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNzIxMjksImV4cCI6MjA5NTY0ODEyOX0.9Ip3YK-_h2YElcGKSqf_nzSYYFzjWYQuoiCTlYGiDv8';
+        const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+
+        // Wizard State
+        let currentStep = 1;
+        let selectedCategory = null;
+        let selectedDoctor = null;
+        let selectedSickness = null;
+
+        // Exactly 4 Specialist Doctors
+        const activeDoctors = [
+            { id: 1, name: 'Dr. Rajesh Kumar', specialty: 'General Physician', experience: '15 years', rating: '4.8', available: 'Mon-Sat 9AM-5PM', avatar: '👨‍⚕️' },
+            { id: 2, name: 'Dr. Suresh Reddy', specialty: 'Cardiologist', experience: '20 years', rating: '4.9', available: 'Mon-Fri 9AM-4PM', avatar: '🫀' },
+            { id: 3, name: 'Dr. Pooja Malhotra', specialty: 'Gastroenterologist', experience: '14 years', rating: '4.7', available: 'Mon-Sat 9AM-6PM', avatar: '🤢' },
+            { id: 4, name: 'Dr. Ritika Chopra', specialty: 'Dermatologist', experience: '13 years', rating: '4.8', available: 'Mon-Fri 10AM-6PM', avatar: '🧴' }
+        ];
+
+        // Sickness mapping by Specialty
+        const sicknessesDatabase = {
+            'General Physician': [
+                { name: 'Fever', icon: '🤒', desc: 'Elevated body temperature, chills, shivering' },
+                { name: 'Flu (Influenza)', icon: '🤧', desc: 'Body aches, sore throat, fatigue, nasal congestion' },
+                { name: 'Cold & Cough', icon: '😷', desc: 'Runny nose, sneezing, mild dry or wet cough' },
+                { name: 'Migraine / Headache', icon: '🤕', desc: 'Throbbing pain, light sensitivity, tension headaches' },
+                { name: 'Viral Infection', icon: '🧬', desc: 'Systemic muscle weakness, mild fever, throat irritation' },
+                { name: 'General Weakness', icon: '🥱', desc: 'Fatigue, low energy, nutritional deficiency symptoms' }
+            ],
+            'Cardiologist': [
+                { name: 'Chest Pain (Angina)', icon: '💔', desc: 'Sensation of pressure, tightness, or squeezing in chest' },
+                { name: 'High Blood Pressure', icon: '🩺', desc: 'Frequent headaches, dizziness, or readings > 140/90' },
+                { name: 'Heart Palpitations', icon: '💓', desc: 'Feelings of a fast-beating, fluttering or pounding heart' },
+                { name: 'Shortness of Breath', icon: '🫁', desc: 'Difficulty breathing during mild exertion or rest' },
+                { name: 'Arrhythmia', icon: '⚡', desc: 'Irregular heartbeat rate, skipped beats or racing pulse' }
+            ],
+            'Gastroenterologist': [
+                { name: 'Stomach Ache / Pain', icon: '🤢', desc: 'Cramping or sharp pains in upper or lower abdominal area' },
+                { name: 'Acid Reflux / GERD', icon: '🔥', desc: 'Burning sensation in chest (heartburn) after eating' },
+                { name: 'Bloating & Gas', icon: '🎈', desc: 'Swollen abdominal area, tightness and flatulence' },
+                { name: 'Food Poisoning', icon: '🤮', desc: 'Nausea, severe vomiting, diarrhea within hours of eating' },
+                { name: 'IBS (Irritable Bowel)', icon: '🌀', desc: 'Alternating bouts of constipation, diarrhea, and cramps' }
+            ],
+            'Dermatologist': [
+                { name: 'Acne & Breakouts', icon: '🧴', desc: 'Pimples, blackheads, cysts on face, chest or back' },
+                { name: 'Eczema / Atopic Dermatitis', icon: '🧼', desc: 'Dry, itchy, red and inflamed patches on skin' },
+                { name: 'Skin Rash / Allergy', icon: '🩹', desc: 'Sudden bumps, red spots or hives due to contact allergens' },
+                { name: 'Psoriasis', icon: '❄️', desc: 'Slightly raised, silvery scaly plaques on elbows and knees' },
+                { name: 'Hair Loss / Alopecia', icon: '💇', desc: 'Excessive shedding, thinning hair or circular bald patches' },
+                { name: 'Fungal Infection', icon: '🍄', desc: 'Ringworm, athlete\'s foot or itchy skin patches' }
+            ]
+        };
+
+        // Navigation Controllers
+        function updateProgress() {
+            const line = document.getElementById('activeIndicatorLine');
+            if (currentStep === 1) {
+                line.style.width = '0%';
+                document.getElementById('node1').className = 'step-node active';
+                document.getElementById('node2').className = 'step-node';
+                document.getElementById('node3').className = 'step-node';
+                document.getElementById('node4').className = 'step-node';
+            } else if (currentStep === 2) {
+                line.style.width = '33.33%';
+                document.getElementById('node1').className = 'step-node completed';
+                document.getElementById('node2').className = 'step-node active';
+                document.getElementById('node3').className = 'step-node';
+                document.getElementById('node4').className = 'step-node';
+            } else if (currentStep === 3) {
+                line.style.width = '66.66%';
+                document.getElementById('node1').className = 'step-node completed';
+                document.getElementById('node2').className = 'step-node completed';
+                document.getElementById('node3').className = 'step-node active';
+                document.getElementById('node4').className = 'step-node';
+            } else if (currentStep === 4) {
+                line.style.width = '100%';
+                document.getElementById('node1').className = 'step-node completed';
+                document.getElementById('node2').className = 'step-node completed';
+                document.getElementById('node3').className = 'step-node completed';
+                document.getElementById('node4').className = 'step-node active';
+            }
+        }
+
+        function goToStep1() {
+            document.getElementById('step2').classList.remove('active');
+            document.getElementById('step1').classList.add('active');
+            currentStep = 1;
+            updateProgress();
+        }
+
+        function goToStep2() {
+            // Validation
+            const name = document.getElementById('patName').value.trim();
+            const mobile = document.getElementById('patMobile').value.trim();
+            const age = document.getElementById('patAge').value;
+            const blood = document.getElementById('patBlood').value;
+            const address = document.getElementById('patAddress').value.trim();
+ 
+            if (!name || !mobile || !age || !blood || !address) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Missing Fields',
+                    text: 'Please fill out all basic information fields before proceeding.',
+                    background: '#ffffff',
+                    color: '#2c3e50',
+                    confirmButtonText: 'Understood',
+                    customClass: {
+                        popup: 'premium-swal-popup',
+                        title: 'premium-swal-title',
+                        htmlContainer: 'premium-swal-html',
+                        confirmButton: 'premium-swal-confirm-btn'
+                    },
+                    buttonsStyling: false
+                });
+                return;
+            }
+
+            document.getElementById('step1').classList.remove('active');
+            document.getElementById('step3').classList.remove('active');
+            document.getElementById('step2').classList.add('active');
+            currentStep = 2;
+            updateProgress();
+
+            loadDoctorsSelection();
+        }
+
+        function goToStep3() {
+            if (!selectedDoctor) return;
+            
+            document.getElementById('step2').classList.remove('active');
+            document.getElementById('step4').classList.remove('active');
+            document.getElementById('step3').classList.add('active');
+            currentStep = 3;
+            updateProgress();
+            
+            loadSicknessSelection();
+        }
+
+        function goToStep4() {
+            if (!selectedSickness) return;
+            
+            document.getElementById('step3').classList.remove('active');
+            document.getElementById('step4').classList.add('active');
+            currentStep = 4;
+            updateProgress();
+            
+            // Populate Review Details
+            document.getElementById('reviewName').innerText = document.getElementById('patName').value.trim();
+            document.getElementById('reviewMobileAge').innerText = `${document.getElementById('patMobile').value.trim()} • ${document.getElementById('patAge').value} yrs`;
+            document.getElementById('reviewBlood').innerText = document.getElementById('patBlood').value;
+            document.getElementById('reviewDoctor').innerText = `${selectedDoctor.name} (${selectedDoctor.specialty})`;
+            document.getElementById('reviewSickness').innerText = selectedSickness;
+            document.getElementById('reviewAddress').innerText = document.getElementById('patAddress').value.trim();
+        }
+
+        // Render the 4 main doctors
+        function loadDoctorsSelection() {
+            const container = document.getElementById('doctorSelectionList');
+            container.innerHTML = '';
+            
+            activeDoctors.forEach(doc => {
+                const card = document.createElement('div');
+                card.className = 'doctor-card';
+                if (selectedDoctor && selectedDoctor.id === doc.id) {
+                    card.classList.add('selected');
+                }
+                
+                card.onclick = () => selectDoctorSelection(doc, card);
+                card.innerHTML = `
+                    <div class="doctor-avatar" style="background: linear-gradient(135deg, #667eea, #764ba2); font-size: 28px;">
+                        ${doc.avatar}
+                    </div>
+                    <div class="doctor-info">
+                        <div class="doctor-name">${doc.name}</div>
+                        <div class="doctor-details"><strong>${doc.specialty}</strong> • ${doc.experience} Experience</div>
+                        <div class="doctor-details" style="margin-top: 4px; color: var(--text-secondary);">🕒 Availability: ${doc.available}</div>
+                        <div class="doctor-rating">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                            </svg>
+                            ${doc.rating} / 5.0
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            if (selectedDoctor) {
+                document.getElementById('doctorSelBanner').style.display = 'block';
+                document.getElementById('doctorSelText').innerText = `${selectedDoctor.name} (${selectedDoctor.specialty})`;
+                document.getElementById('btnNextToSickness').disabled = false;
+            } else {
+                document.getElementById('doctorSelBanner').style.display = 'none';
+                document.getElementById('btnNextToSickness').disabled = true;
+            }
+        }
+
+        function selectDoctorSelection(doc, cardElement) {
+            // Un-select all doctor cards
+            document.querySelectorAll('#doctorSelectionList .doctor-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+            cardElement.classList.add('selected');
+            
+            // If the doctor changed, clear the previously selected sickness
+            if (!selectedDoctor || selectedDoctor.id !== doc.id) {
+                selectedSickness = null;
+                document.getElementById('sicknessBanner').style.display = 'none';
+                document.getElementById('btnNextToReview').disabled = true;
+            }
+
+            selectedDoctor = doc;
+            selectedCategory = doc.specialty; // specialty functions as problem_category
+            
+            document.getElementById('doctorSelBanner').style.display = 'block';
+            document.getElementById('doctorSelText').innerText = `${doc.name} (${doc.specialty})`;
+            document.getElementById('btnNextToSickness').disabled = false;
+        }
+
+        // Render dynamic sicknesses based on doctor's specialty
+        function loadSicknessSelection() {
+            const container = document.getElementById('sicknessSelectionList');
+            container.innerHTML = '';
+            
+            document.getElementById('sicknessSpecText').innerText = `${selectedDoctor.name} (${selectedDoctor.specialty})`;
+
+            const list = sicknessesDatabase[selectedDoctor.specialty] || [];
+            
+            list.forEach(sick => {
+                const card = document.createElement('div');
+                card.className = 'category-card';
+                card.style.textAlign = 'left';
+                card.style.padding = '15px';
+                if (selectedSickness === sick.name) {
+                    card.classList.add('selected');
+                }
+                
+                card.onclick = () => selectSicknessSelection(sick, card);
+                card.innerHTML = `
+                    <div style="display: flex; gap: 12px; align-items: flex-start;">
+                        <div class="category-icon" style="font-size: 28px; margin-bottom: 0; line-height: 1.2;">${sick.icon}</div>
+                        <div>
+                            <div class="category-name" style="font-size: 15px; color: #2c3e50; text-align: left;">${sick.name}</div>
+                            <div style="font-size: 11px; color: #666; margin-top: 4px; line-height: 1.4;">${sick.desc}</div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            if (selectedSickness) {
+                const sickItem = list.find(s => s.name === selectedSickness);
+                if (sickItem) {
+                    document.getElementById('sicknessBanner').style.display = 'block';
+                    document.getElementById('sicknessBannerText').innerText = `${sickItem.icon} ${sickItem.name}`;
+                    document.getElementById('btnNextToReview').disabled = false;
+                }
+            } else {
+                document.getElementById('sicknessBanner').style.display = 'none';
+                document.getElementById('btnNextToReview').disabled = true;
+            }
+        }
+
+        function selectSicknessSelection(sick, cardElement) {
+            // Un-select all category cards
+            document.querySelectorAll('#sicknessSelectionList .category-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+            cardElement.classList.add('selected');
+            selectedSickness = sick.name;
+            
+            document.getElementById('sicknessBanner').style.display = 'block';
+            document.getElementById('sicknessBannerText').innerText = `${sick.icon} ${sick.name}`;
+            document.getElementById('btnNextToReview').disabled = false;
+        }
+
+        // Form Post Handler
+        document.getElementById('regForm').onsubmit = async function(e) {
+            e.preventDefault();
+            
+            if (currentStep < 4) {
+                if (currentStep === 1) goToStep2();
+                else if (currentStep === 2) goToStep3();
+                else if (currentStep === 3) goToStep4();
+                return;
+            }
+            
+            if (!selectedDoctor || !selectedSickness) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Incomplete Selection',
+                    text: 'Please select both a doctor and your sickness symptoms.',
+                    background: '#ffffff',
+                    color: '#2c3e50',
+                    confirmButtonText: 'Understood',
+                    customClass: {
+                        popup: 'premium-swal-popup',
+                        title: 'premium-swal-title',
+                        htmlContainer: 'premium-swal-html',
+                        confirmButton: 'premium-swal-confirm-btn'
+                    },
+                    buttonsStyling: false
+                });
+                return;
+            }
+
+            const btn = document.getElementById('submitBtn');
+            btn.innerText = "Booking Appointment...";
+            btn.disabled = true;
+
+            const patientData = {
+                name: document.getElementById('patName').value.trim(),
+                mobile: document.getElementById('patMobile').value.trim(),
+                age: parseInt(document.getElementById('patAge').value, 10),
+                blood_type: document.getElementById('patBlood').value,
+                address: document.getElementById('patAddress').value.trim(),
+                problem_category: selectedCategory,
+                selected_doctor: selectedDoctor.name,
+                sickness: selectedSickness
+            };
+
+            const { error } = await supabaseClient
+                .from('patient_appointments')
+                .insert([patientData]);
+
+            if (error) {
+                Swal.fire({
+                    title: 'Booking Failed',
+                    text: error.message,
+                    icon: 'error',
+                    background: '#ffffff',
+                    color: '#2c3e50',
+                    confirmButtonText: 'Try Again',
+                    customClass: {
+                        popup: 'premium-swal-popup',
+                        title: 'premium-swal-title',
+                        htmlContainer: 'premium-swal-html',
+                        confirmButton: 'premium-swal-confirm-btn'
+                    },
+                    buttonsStyling: false
+                });
+                btn.innerText = "Complete Registration ✓";
+                btn.disabled = false;
+            } else {
+                Swal.fire({
+                    title: 'Successfully Booked!',
+                    html: `
+                        <div style="margin: 10px 0;">
+                            <p style="font-size: 14px; margin-bottom: 20px; color: #555555; font-family: 'Inter', sans-serif;">Your healthcare appointment has been successfully scheduled and booked.</p>
+                            
+                            <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 18px; text-align: left; display: flex; flex-direction: column; gap: 10px; font-family: 'Inter', sans-serif;">
+                                <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e2e8f0; padding-bottom: 8px;">
+                                    <span style="font-size: 13px; color: #64748b; font-weight: 500;">Patient Name:</span>
+                                    <strong style="font-size: 13px; color: #2c3e50;">${patientData.name}</strong>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e2e8f0; padding-bottom: 8px;">
+                                    <span style="font-size: 13px; color: #64748b; font-weight: 500;">Assigned Doctor:</span>
+                                    <strong style="font-size: 13px; color: #3498db;">${selectedDoctor.name}</strong>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e2e8f0; padding-bottom: 8px;">
+                                    <span style="font-size: 13px; color: #64748b; font-weight: 500;">Domain Specialty:</span>
+                                    <strong style="font-size: 13px; color: #2c3e50;">${selectedDoctor.specialty}</strong>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; padding-bottom: 0;">
+                                    <span style="font-size: 13px; color: #64748b; font-weight: 500;">Possible Sickness:</span>
+                                    <strong style="font-size: 13px; color: #27ae60;">${selectedSickness}</strong>
+                                </div>
+                            </div>
+                            
+                            <p style="font-size: 11px; color: #8898a5; margin-top: 18px; font-family: 'Inter', sans-serif;">🔒 Appointment telemetry securely committed to central cloud database.</p>
+                        </div>
+                    `,
+                    icon: 'success',
+                    iconColor: '#27ae60',
+                    background: '#ffffff',
+                    color: '#2c3e50',
+                    confirmButtonText: 'Perfect',
+                    customClass: {
+                        popup: 'premium-swal-popup',
+                        title: 'premium-swal-title',
+                        htmlContainer: 'premium-swal-html',
+                        confirmButton: 'premium-swal-confirm-btn'
+                    },
+                    buttonsStyling: false
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        // Reset forms
+                        document.getElementById('regForm').reset();
+                        selectedCategory = null;
+                        selectedDoctor = null;
+                        selectedSickness = null;
+                        document.getElementById('btnNextToSickness').disabled = true;
+                        document.getElementById('btnNextToReview').disabled = true;
+                        document.getElementById('doctorSelBanner').style.display = 'none';
+                        document.getElementById('sicknessBanner').style.display = 'none';
+                        
+                        // Redirect to portal home
+                        location.href = 'main.html';
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>

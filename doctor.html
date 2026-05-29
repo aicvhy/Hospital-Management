@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Secure portal dashboard for doctors to access, search and filter patient registrations.">
+    <title>Doctor Portal - Patient Dashboard</title>
+    <link rel="stylesheet" href="universal_styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* Unified premium dashboard architecture */
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%) !important; /* Elegant dark navy/indigo background */
+            color: #f8fafc !important;
+            font-family: var(--font-sans);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center !important; /* Center horizontally in column flow */
+            padding: 40px 20px;
+        }
+
+        .dashboard-container {
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: 20px;
+        }
+
+        .dashboard-title h1 {
+            font-size: 32px;
+            color: #ffffff;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            font-family: var(--font-display);
+            background: linear-gradient(to right, #ffffff, #94a3b8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .dashboard-title p {
+            color: #94a3b8;
+            font-size: 14px;
+            margin-top: 4px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn-portal {
+            background: rgba(255, 255, 255, 0.06);
+            color: #f1f5f9;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-portal:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            transform: translateY(-2px);
+        }
+
+        .btn-logout {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.25);
+        }
+
+        .btn-logout:hover {
+            background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+
+        @media (max-width: 1024px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 580px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .stat-card {
+            background: rgba(30, 41, 59, 0.45); /* Translucent dark cards */
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            padding: 24px 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            border-radius: var(--radius-md);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            transition: var(--transition);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(255, 255, 255, 0.12);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .stat-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            flex-shrink: 0;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-icon.total { background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(37, 99, 235, 0.05)); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.2); }
+        .stat-icon.today { background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(5, 150, 105, 0.05)); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.2); }
+        .stat-icon.departments { background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(147, 51, 234, 0.05)); color: #c084fc; border: 1px solid rgba(192, 132, 252, 0.2); }
+        .stat-icon.urgent { background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(220, 38, 38, 0.05)); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.2); }
+
+        .stat-details h3 {
+            font-size: 28px;
+            line-height: 1.1;
+            margin-bottom: 2px;
+            font-family: var(--font-display);
+            color: #ffffff;
+            font-weight: 800;
+        }
+
+        .stat-details p {
+            color: #94a3b8;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        /* Control Card combining filters and search */
+        .controls-card {
+            background: rgba(30, 41, 59, 0.45);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            padding: 24px;
+            border-radius: var(--radius-md);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .filter-section h3 {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #94a3b8;
+            margin-bottom: 12px;
+            font-weight: 700;
+        }
+
+        .filter-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .filter-btn {
+            background: rgba(255, 255, 255, 0.04);
+            color: #94a3b8;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .filter-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        .filter-btn.active {
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            color: white;
+            border-color: #6366f1;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        .search-wrapper {
+            position: relative;
+            width: 100%;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+            pointer-events: none;
+            width: 18px;
+            height: 18px;
+        }
+
+        .search-input {
+            padding-left: 48px !important;
+            background-color: rgba(15, 23, 42, 0.6) !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            color: #ffffff !important;
+            border-radius: 12px !important;
+            font-size: 14px !important;
+        }
+
+        .search-input:focus {
+            border-color: #6366f1 !important;
+            background-color: rgba(15, 23, 42, 0.8) !important;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15) !important;
+        }
+
+        /* Unified Table Design */
+        .table-card {
+            background: rgba(30, 41, 59, 0.45);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+            padding: 24px;
+        }
+
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th {
+            background: rgba(15, 23, 42, 0.4) !important;
+            color: #94a3b8;
+            padding: 16px 20px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        th:first-child {
+            border-top-left-radius: 12px;
+            border-bottom-left-radius: 12px;
+        }
+
+        th:last-child {
+            border-top-right-radius: 12px;
+            border-bottom-right-radius: 12px;
+        }
+
+        td {
+            padding: 16px 20px;
+            font-size: 14px;
+            color: #cbd5e1;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            transition: var(--transition);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover td {
+            background-color: rgba(255, 255, 255, 0.02);
+            color: #ffffff;
+        }
+
+        .patient-name {
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .patient-mobile {
+            font-family: var(--font-sans);
+            color: #94a3b8;
+        }
+
+        /* Glowing Pill Badges */
+        .badge-blood {
+            background-color: rgba(239, 68, 68, 0.15) !important;
+            color: #f87171 !important;
+            border: 1px solid rgba(239, 68, 68, 0.2) !important;
+            padding: 4px 10px !important;
+            border-radius: 20px !important;
+            font-size: 12px !important;
+            font-weight: 700 !important;
+        }
+
+        .badge-concern {
+            color: white !important;
+            font-size: 11px !important;
+            font-weight: 700 !important;
+            padding: 4px 12px !important;
+            border-radius: 20px !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .badge-doctor {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+            color: white !important;
+            font-size: 11px !important;
+            font-weight: 700 !important;
+            padding: 4px 12px !important;
+            border-radius: 20px !important;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+        }
+
+        .badge-sickness {
+            background-color: rgba(99, 102, 241, 0.12) !important;
+            color: #a5b4fc !important;
+            border: 1px solid rgba(99, 102, 241, 0.2) !important;
+            font-size: 11px !important;
+            font-weight: 700 !important;
+            padding: 4px 12px !important;
+            border-radius: 20px !important;
+        }
+
+        /* Overrides for local styles in universal_styles.css */
+        .btn-primary {
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%) !important;
+            color: white !important;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.25) !important;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #818cf8 0%, #6366f1 100%) !important;
+            transform: translateY(-2px) !important;
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4) !important;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05) !important;
+            color: #f1f5f9 !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            box-shadow: none !important;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1) !important;
+            color: white !important;
+            transform: translateY(-2px) !important;
+        }
+
+        /* Clean Login Card */
+        .login-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            width: 100%; /* Spans full width for internal flex centering */
+            padding: 20px;
+        }
+
+        .login-card {
+            background: rgba(30, 41, 59, 0.5) !important;
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            width: 100%;
+            max-width: 400px;
+            padding: 40px 30px;
+            text-align: center;
+            border-radius: var(--radius-lg);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .login-icon {
+            width: 56px;
+            height: 56px;
+            background: rgba(99, 102, 241, 0.15);
+            color: #818cf8;
+            border-radius: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+            border: 1px solid rgba(99, 102, 241, 0.25);
+        }
+
+        .login-card h2 {
+            font-size: 24px;
+            margin-bottom: 8px;
+            color: #ffffff;
+        }
+
+        .login-card p {
+            color: #94a3b8;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        .login-card .form-label {
+            color: #94a3b8;
+        }
+
+        .login-card .form-input {
+            background-color: rgba(15, 23, 42, 0.5) !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            color: white !important;
+        }
+
+        .login-card .form-input:focus {
+            border-color: #6366f1 !important;
+        }
+
+        .demo-credentials {
+            margin-top: 24px;
+            padding: 14px;
+            background-color: rgba(15, 23, 42, 0.4);
+            border: 1px dashed rgba(255, 255, 255, 0.1);
+            border-radius: var(--radius-md);
+            font-size: 12px;
+            color: #94a3b8;
+            text-align: left;
+        }
+
+        .demo-credentials code {
+            color: #818cf8;
+            font-family: monospace;
+            font-weight: 700;
+            font-size: 13px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #64748b;
+        }
+
+        .empty-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. DOCTOR LOGIN INTERFACE -->
+    <div id="loginSection" class="login-wrapper animate-fade-in">
+        <main class="glass-card login-card">
+            <div class="login-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+            </div>
+            <h2>Doctor Portal Access</h2>
+            <p>Please enter administrative credentials to access records.</p>
+            
+            <div class="form-group">
+                <label class="form-label" for="username">Username</label>
+                <input type="text" id="username" class="form-input" placeholder="akash" required>
+            </div>
+            
+            <div class="form-group" style="margin-bottom: 28px;">
+                <label class="form-label" for="password">Password</label>
+                <input type="password" id="password" class="form-input" placeholder="••••••" required>
+            </div>
+            
+            <button class="btn btn-primary" onclick="checkLogin()" style="width: 100%; padding: 14px;">
+                Sign In to Dashboard
+            </button>
+            
+            <button class="btn btn-secondary" onclick="location.href='main.html'" style="width: 100%; margin-top: 12px; padding: 14px;">
+                ← Main Portal
+            </button>
+            
+            <div class="demo-credentials">
+                <div>Demonstration Access Roles:</div>
+                <div style="margin-top: 4px;">User: <code>akash</code> | Password: <code>123456</code></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 2. DASHBOARD DATA INTERFACE -->
+    <div id="patientData" class="dashboard-container animate-fade-in" style="display:none;">
+        <header class="dashboard-header">
+            <div class="dashboard-title">
+                <h1>Patient Records Dashboard</h1>
+                <p>Complete administrative view showing categories and assigned specialists.</p>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-secondary" onclick="location.href='main.html'">
+                    Main Portal
+                </button>
+                <button id="logoutBtn" class="btn btn-primary" onclick="location.reload()">
+                    Log Out
+                </button>
+            </div>
+        </header>
+
+        <!-- Stats Overview Widgets -->
+        <section class="stats-grid">
+            <!-- Total Patient Card -->
+            <div class="glass-card stat-card">
+                <div class="stat-icon total">👥</div>
+                <div class="stat-details">
+                    <h3 id="statTotal">0</h3>
+                    <p>Total Patients</p>
+                </div>
+            </div>
+
+            <!-- Today's Appointments -->
+            <div class="glass-card stat-card">
+                <div class="stat-icon today">📅</div>
+                <div class="stat-details">
+                    <h3 id="statToday">0</h3>
+                    <p>Today's Bookings</p>
+                </div>
+            </div>
+
+            <!-- Active Departments -->
+            <div class="glass-card stat-card">
+                <div class="stat-icon departments">🩺</div>
+                <div class="stat-details">
+                    <h3 id="statDepartments">0</h3>
+                    <p>Active Fields</p>
+                </div>
+            </div>
+
+            <!-- Urgent Cases Card -->
+            <div class="glass-card stat-card">
+                <div class="stat-icon urgent">⚠️</div>
+                <div class="stat-details">
+                    <h3 id="statUrgent">0</h3>
+                    <p>Urgent Cases</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Control Filters & Search Panel -->
+        <section class="glass-card controls-card">
+            <div class="filter-section">
+                <h3>Filter by Specialist Domain</h3>
+                <div class="filter-buttons" id="categoryFilters">
+                    <button class="filter-btn active" onclick="filterByCategory(this, 'All')">All Patients</button>
+                    <button class="filter-btn" onclick="filterByCategory(this, 'General Physician')">🤒 General Medicine</button>
+                    <button class="filter-btn" onclick="filterByCategory(this, 'Cardiologist')">🫀 Cardiology</button>
+                    <button class="filter-btn" onclick="filterByCategory(this, 'Gastroenterologist')">🤢 Gastroenterology</button>
+                    <button class="filter-btn" onclick="filterByCategory(this, 'Dermatologist')">🧴 Dermatology</button>
+                </div>
+            </div>
+            
+            <div class="search-wrapper" style="margin-top: 5px;">
+                <!-- SVG Search Glass -->
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"/>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input type="text" id="searchInput" class="form-input search-input" placeholder="🔍 Search patient directory by name, mobile, doctor, sickness, specialty or address..." oninput="searchPatients()">
+            </div>
+        </section>
+
+        <!-- Records Table Grid -->
+        <main class="glass-card table-card">
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Patient Name</th>
+                            <th>Mobile</th>
+                            <th>Age</th>
+                            <th>Blood</th>
+                            <th>Specialist Domain</th>
+                            <th>Assigned Doctor</th>
+                            <th>Possible Sickness</th>
+                            <th>Residential Address</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <tr>
+                            <td colspan="9" class="empty-state">
+                                <div class="empty-icon">⏳</div>
+                                <p>Fetching patient database telemetry...</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Initialize Supabase with the newly created "Hospital Management" project credentials
+        const supabaseUrl = 'https://tbzyxltjsrlyhqpgiucb.supabase.co';
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRienl4bHRqc3JseWhxcGdpdWNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNzIxMjksImV4cCI6MjA5NTY0ODEyOX0.9Ip3YK-_h2YElcGKSqf_nzSYYFzjWYQuoiCTlYGiDv8';
+        const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+
+        let allPatients = []; // Cache list local for search filtering
+        let currentFilter = 'All';
+
+        // Doctors Specialty Map for metadata presentation
+        const doctorsSpecialties = {
+            'Dr. Rajesh Kumar': 'General Physician',
+            'Dr. Suresh Reddy': 'Cardiologist',
+            'Dr. Pooja Malhotra': 'Gastroenterologist',
+            'Dr. Ritika Chopra': 'Dermatologist'
+        };
+
+        // 1. Fetch patient telemetry from Supabase new patient_appointments table
+        async function fetchPatients() {
+            const { data, error } = await supabaseClient
+                .from('patient_appointments') 
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                console.error("Fetch error:", error);
+                const tbody = document.getElementById('tableBody');
+                tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color: var(--error); padding: 30px;">Database error: ${error.message}</td></tr>`;
+            } else {
+                allPatients = data;
+                updateStatistics();
+                displayPatients(data);
+            }
+        }
+
+        // 2. Calculate dynamic stats
+        function updateStatistics() {
+            // A. Total Patients
+            document.getElementById('statTotal').innerText = allPatients.length;
+
+            // B. Today's Bookings
+            const today = new Date().toDateString();
+            const todayCount = allPatients.filter(p => {
+                const pDate = new Date(p.created_at).toDateString();
+                return pDate === today;
+            }).length;
+            document.getElementById('statToday').innerText = todayCount;
+
+            // C. Active departments
+            const departments = new Set(allPatients.map(p => p.problem_category).filter(Boolean));
+            document.getElementById('statDepartments').innerText = departments.size;
+
+            // D. Urgent Cases (Cardiology or urgent symptoms)
+            const urgentCount = allPatients.filter(p => 
+                p.problem_category === 'Cardiologist' || 
+                p.sickness === 'Chest Pain (Angina)' || 
+                p.sickness === 'Arrhythmia' || 
+                p.sickness === 'Food Poisoning'
+            ).length;
+            document.getElementById('statUrgent').innerText = urgentCount;
+        }
+
+        // 3. Render patient rows
+        function displayPatients(patients) {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = "";
+
+            if (patients.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="empty-state">
+                            <div class="empty-icon">📭</div>
+                            <p>No matching patient records found.</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            patients.forEach(patient => {
+                // Formatted Date
+                const dateString = new Date(patient.created_at).toLocaleDateString('en-IN', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric'
+                });
+
+                const row = document.createElement('tr');
+                
+                // Name
+                const tdName = document.createElement('td');
+                tdName.className = 'patient-name';
+                tdName.innerText = patient.name || 'N/A';
+                row.appendChild(tdName);
+
+                // Mobile
+                const tdMobile = document.createElement('td');
+                tdMobile.className = 'patient-mobile';
+                tdMobile.innerText = patient.mobile || 'N/A';
+                row.appendChild(tdMobile);
+
+                // Age
+                const tdAge = document.createElement('td');
+                tdAge.innerText = patient.age ? `${patient.age} yrs` : 'N/A';
+                row.appendChild(tdAge);
+
+                // Blood Type
+                const tdBlood = document.createElement('td');
+                const badgeBlood = document.createElement('span');
+                badgeBlood.className = 'badge badge-blood';
+                badgeBlood.innerText = patient.blood_type || 'N/A';
+                tdBlood.appendChild(badgeBlood);
+                row.appendChild(tdBlood);
+
+                // Specialist Domain (formerly suffering concern)
+                const tdConcern = document.createElement('td');
+                const catBadge = document.createElement('span');
+                catBadge.className = 'badge badge-concern';
+                catBadge.innerText = patient.problem_category || 'General';
+                
+                // Color code the domains beautifully using translucent theme tags
+                if (patient.problem_category === 'General Physician') {
+                    catBadge.style.backgroundColor = 'rgba(99, 102, 241, 0.15)';
+                    catBadge.style.color = '#a5b4fc';
+                    catBadge.style.border = '1px solid rgba(99, 102, 241, 0.3)';
+                } else if (patient.problem_category === 'Cardiologist') {
+                    catBadge.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
+                    catBadge.style.color = '#f87171';
+                    catBadge.style.border = '1px solid rgba(239, 68, 68, 0.3)';
+                } else if (patient.problem_category === 'Gastroenterologist') {
+                    catBadge.style.backgroundColor = 'rgba(245, 158, 11, 0.15)';
+                    catBadge.style.color = '#fbbf24';
+                    catBadge.style.border = '1px solid rgba(245, 158, 11, 0.3)';
+                } else if (patient.problem_category === 'Dermatologist') {
+                    catBadge.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+                    catBadge.style.color = '#34d399';
+                    catBadge.style.border = '1px solid rgba(16, 185, 129, 0.3)';
+                }
+                
+                tdConcern.appendChild(catBadge);
+                row.appendChild(tdConcern);
+
+                // Assigned Specialist
+                const tdDoctor = document.createElement('td');
+                const docBadge = document.createElement('span');
+                docBadge.className = 'badge badge-doctor';
+                docBadge.innerText = patient.selected_doctor || '👨‍⚕️ Standard Care';
+                tdDoctor.appendChild(docBadge);
+                
+                // Add specialty subtext if matching practitioner
+                const specialty = doctorsSpecialties[patient.selected_doctor];
+                if (specialty) {
+                    const specText = document.createElement('div');
+                    specText.style.fontSize = '11px';
+                    specText.style.color = '#94a3b8';
+                    specText.style.marginTop = '4px';
+                    specText.innerText = specialty;
+                    tdDoctor.appendChild(specText);
+                }
+                row.appendChild(tdDoctor);
+
+                // Possible Sickness
+                const tdSickness = document.createElement('td');
+                const sickBadge = document.createElement('span');
+                sickBadge.className = 'badge badge-sickness';
+                sickBadge.innerText = patient.sickness || 'N/A';
+                tdSickness.appendChild(sickBadge);
+                row.appendChild(tdSickness);
+
+                // Address
+                const tdAddress = document.createElement('td');
+                tdAddress.style.color = 'var(--text-secondary)';
+                tdAddress.innerText = patient.address || 'N/A';
+                row.appendChild(tdAddress);
+
+                // Date
+                const tdDate = document.createElement('td');
+                tdDate.style.fontSize = '12px';
+                tdDate.style.color = 'var(--text-secondary)';
+                tdDate.innerText = dateString;
+                row.appendChild(tdDate);
+
+                tbody.appendChild(row);
+            });
+        }
+
+        // 4. Category Filtering
+        function filterByCategory(element, category) {
+            currentFilter = category;
+            
+            // Highlight active button
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            element.classList.add('active');
+
+            // Apply filter & refresh search
+            searchPatients();
+        }
+
+        // 5. Search & Filters Combined
+        function searchPatients() {
+            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            
+            // First apply category filter
+            let filtered = allPatients;
+            if (currentFilter !== 'All') {
+                filtered = allPatients.filter(p => p.problem_category === currentFilter);
+            }
+
+            // Next apply search query
+            if (query) {
+                filtered = filtered.filter(patient => {
+                    const name = (patient.name || '').toLowerCase();
+                    const mobile = (patient.mobile || '').toLowerCase();
+                    const blood = (patient.blood_type || '').toLowerCase();
+                    const concern = (patient.problem_category || '').toLowerCase();
+                    const doctor = (patient.selected_doctor || '').toLowerCase();
+                    const address = (patient.address || '').toLowerCase();
+                    const sickness = (patient.sickness || '').toLowerCase();
+                    
+                    return name.includes(query) || 
+                           mobile.includes(query) || 
+                           blood.includes(query) || 
+                           concern.includes(query) ||
+                           doctor.includes(query) ||
+                           address.includes(query) ||
+                           sickness.includes(query);
+                });
+            }
+
+            displayPatients(filtered);
+        }
+
+        // 6. Credentials Verification
+        function checkLogin() {
+            const user = document.getElementById('username').value.trim();
+            const pass = document.getElementById('password').value.trim();
+
+            if (user === "akash" && pass === "123456") {
+                document.getElementById('loginSection').style.display = 'none';
+                document.getElementById('patientData').style.display = 'block';
+                
+                fetchPatients();
+            } else {
+                alert("Invalid Admin Credentials. Please refer to demonstration card at bottom.");
+            }
+        }
+    </script>
+</body>
+</html>
